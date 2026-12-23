@@ -34,7 +34,8 @@ body {
 
 /* Blue Premium Login Background */
 body.mode-login {
-  background: #106EBE;
+  background: linear-gradient(160deg, #2e80ea 0%, #1566d1 50%, #104fa2 100%);
+  background-attachment: fixed;
 }
 
 .app-shell {
