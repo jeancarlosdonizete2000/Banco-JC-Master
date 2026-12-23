@@ -9,7 +9,7 @@ if (fs.existsSync(envPath) && typeof process.loadEnvFile === 'function') {
   process.loadEnvFile(envPath);
 }
 
-const apiHandler = require('./api/index');
+const apiHandler = require('./lib/apiHandler');
 
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
