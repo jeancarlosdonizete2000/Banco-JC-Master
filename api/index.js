@@ -68,7 +68,10 @@ function readBody(req) {
 
 module.exports = async function handler(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  const pathname = url.pathname;
+  const rewrittenPath = url.searchParams.get('path');
+  const pathname = rewrittenPath
+    ? `/api/${rewrittenPath.replace(/^\/+/, '')}`
+    : url.pathname;
 
   try {
     // User login (creates account with R$ 15.000,00 if new)
