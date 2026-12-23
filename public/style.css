@@ -34,10 +34,7 @@ body {
 
 /* Blue Premium Login Background */
 body.mode-login {
-  background:
-    radial-gradient(circle at 20% 10%, rgba(15, 252, 190, 0.24) 0%, transparent 45%),
-    linear-gradient(160deg, #0b4f8c 0%, #106EBE 55%, #1680db 100%);
-  background-attachment: fixed;
+  background: #106EBE;
 }
 
 .app-shell {
@@ -539,14 +536,15 @@ body.mode-login {
   position: absolute;
   inset: 0;
   background: #0FFCBE;
-  transform: translateY(100%);
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 1;
 }
 
 .btn-fill-chip:active::before,
 .btn-fill-chip.chip-flash::before {
-  transform: translateY(0);
+  transform: scaleX(1);
 }
 
 .btn-fill-chip:active,

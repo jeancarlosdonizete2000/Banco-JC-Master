@@ -315,17 +315,42 @@ function renderParticipants(users) {
     return;
   }
 
-  const draftValues = {};
-  container.querySelectorAll('.add-balance-input').forEach((input) => {
-    if (input.value) {
-      draftValues[input.dataset.userKey] = input.value;
-    }
+  // Remove empty state message if present
+  const emptyEl = container.querySelector('.empty-state');
+  if (emptyEl) emptyEl.remove();
+
+  // Keep existing cards in DOM so focused inputs / mobile keyboard never close
+  const existingCards = new Map();
+  container.querySelectorAll('.participant-item').forEach((card) => {
+    existingCards.set(card.dataset.userKey, card);
   });
 
-  container.innerHTML = '';
+  const activeKeys = new Set();
+
   for (const u of users) {
+    activeKeys.add(u.key);
+    const existing = existingCards.get(u.key);
+
+    if (existing) {
+      const nameEl = existing.querySelector('.participant-name');
+      const balEl = existing.querySelector('.participant-balance');
+      if (nameEl) nameEl.textContent = u.name;
+      if (balEl) {
+        const prevBal = Number(existing.dataset.balance);
+        if (Number.isFinite(prevBal) && prevBal !== u.balance) {
+          animateBalance(balEl, prevBal, u.balance);
+        } else {
+          balEl.textContent = formatBRL(u.balance);
+        }
+      }
+      existing.dataset.balance = String(u.balance);
+      continue;
+    }
+
     const card = document.createElement('div');
     card.className = 'participant-item';
+    card.dataset.userKey = u.key;
+    card.dataset.balance = String(u.balance);
 
     const header = document.createElement('div');
     header.className = 'participant-header';
@@ -350,9 +375,6 @@ function renderParticipants(users) {
     input.className = 'add-balance-input';
     input.placeholder = 'Adicionar R$';
     input.dataset.userKey = u.key;
-    if (draftValues[u.key]) {
-      input.value = draftValues[u.key];
-    }
 
     const btn = document.createElement('button');
     btn.type = 'submit';
@@ -388,6 +410,13 @@ function renderParticipants(users) {
     card.appendChild(header);
     card.appendChild(form);
     container.appendChild(card);
+  }
+
+  // Remove cards for users no longer in the list
+  for (const [key, card] of existingCards.entries()) {
+    if (!activeKeys.has(key)) {
+      card.remove();
+    }
   }
 }
 
