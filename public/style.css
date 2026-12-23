@@ -535,23 +535,39 @@ body.mode-login {
 .btn-fill-chip::before {
   content: "";
   position: absolute;
-  inset: 0;
+  top: 50%;
+  left: 50%;
+  width: 160%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
   background: #0FFCBE;
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate(-50%, -50%) scale(0);
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 1;
 }
 
 .btn-fill-chip:active::before,
 .btn-fill-chip.chip-flash::before {
-  transform: scaleX(1);
+  transform: translate(-50%, -50%) scale(1);
 }
 
 .btn-fill-chip:active,
 .btn-fill-chip.chip-flash {
   color: #072b4f;
   border-color: #0FFCBE;
+}
+
+.chip.chip-vibrate {
+  animation: chipVibrate 0.28s ease-in-out;
+}
+
+@keyframes chipVibrate {
+  0% { transform: translateX(0) rotate(0deg); }
+  20% { transform: translateX(-2px) rotate(-1deg); }
+  40% { transform: translateX(2px) rotate(1deg); }
+  60% { transform: translateX(-1.5px) rotate(-0.6deg); }
+  80% { transform: translateX(1.5px) rotate(0.6deg); }
+  100% { transform: translateX(0) rotate(0deg); }
 }
 
 .chip:active {

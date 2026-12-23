@@ -527,21 +527,70 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Quick amount chips with fill flash
+  // Quick amount chips: center-to-edges fill, subtle vibration, and 1-by-1 rolling input
+  let transferInputAnimFrame = null;
+  let transferInputTarget = null;
+
+  function animateTransferInput(input, fromVal, toVal) {
+    if (transferInputAnimFrame) {
+      cancelAnimationFrame(transferInputAnimFrame);
+    }
+
+    const diff = toVal - fromVal;
+    const absDiff = Math.abs(diff);
+    const duration = Math.min(900, Math.max(320, absDiff * 0.8));
+    const startTime = performance.now();
+
+    function step(now) {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const current = Math.round(fromVal + diff * eased);
+      input.value = current.toFixed(2).replace('.', ',');
+
+      if (progress < 1) {
+        transferInputAnimFrame = requestAnimationFrame(step);
+      } else {
+        input.value = toVal.toFixed(2).replace('.', ',');
+        transferInputAnimFrame = null;
+        transferInputTarget = null;
+      }
+    }
+
+    transferInputAnimFrame = requestAnimationFrame(step);
+  }
+
   document.querySelectorAll('.chip').forEach((chip) => {
     chip.addEventListener('click', () => {
-      chip.classList.add('chip-flash');
-      setTimeout(() => chip.classList.remove('chip-flash'), 260);
+      // Center-to-edges fill + vibration animation
+      chip.classList.remove('chip-flash', 'chip-vibrate');
+      void chip.offsetWidth;
+      chip.classList.add('chip-flash', 'chip-vibrate');
+      if (navigator.vibrate) {
+        navigator.vibrate(15);
+      }
+      setTimeout(() => chip.classList.remove('chip-flash', 'chip-vibrate'), 320);
 
       const input = document.getElementById('input-transfer-amount');
       if (chip.dataset.clear) {
+        if (transferInputAnimFrame) {
+          cancelAnimationFrame(transferInputAnimFrame);
+          transferInputAnimFrame = null;
+        }
+        transferInputTarget = null;
         input.value = '';
         return;
       }
+
       const addVal = Number(chip.dataset.add || 0);
-      const current = parseAmount(input.value);
-      const next = (Number.isFinite(current) && current > 0 ? current : 0) + addVal;
-      input.value = next.toFixed(2).replace('.', ',');
+      const parsedCurrent = parseAmount(input.value);
+      const baseFrom =
+        Number.isFinite(parsedCurrent) && parsedCurrent > 0 ? parsedCurrent : 0;
+      const nextTarget =
+        (transferInputTarget !== null ? transferInputTarget : baseFrom) + addVal;
+
+      transferInputTarget = nextTarget;
+      animateTransferInput(input, baseFrom, nextTarget);
     });
   });
 
