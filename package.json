@@ -1,0 +1,9 @@
+{
+  "name": "banco-jc-master",
+  "version": "1.0.0",
+  "description": "Aplicação web mobile-first do Banco JC Master para brincadeira de leilão",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

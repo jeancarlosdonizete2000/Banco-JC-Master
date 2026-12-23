@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Banco JC Master</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- SCREEN 1: LOGIN (Participante / Admin tabs) -->
+    <section id="screen-login" class="screen">
+      <div class="brand-header">
+        <div class="brand-logo" aria-hidden="true">JC</div>
+        <h1>Banco JC Master</h1>
+        <p class="brand-subtitle">Seu banco digital da brincadeira</p>
+      </div>
+
+      <div class="card login-card">
+        <div class="segmented-tabs" role="tablist">
+          <button type="button" id="tab-user" class="seg-tab active" role="tab" aria-selected="true">
+            Participante
+          </button>
+          <button type="button" id="tab-admin" class="seg-tab" role="tab" aria-selected="false">
+            Admin
+          </button>
+        </div>
+
+        <!-- User Login Form -->
+        <form id="form-user-login" class="auth-form">
+          <label for="input-user-name" class="field-label">Seu nome</label>
+          <input
+            id="input-user-name"
+            type="text"
+            class="text-input"
+            placeholder="Digite seu nome e pressione Enter"
+            autocomplete="name"
+            maxlength="40"
+            required
+          />
+          <p id="user-login-error" class="error-msg hidden"></p>
+          <button type="submit" class="btn-primary">Entrar na conta</button>
+        </form>
+
+        <!-- Admin Login Form -->
+        <form id="form-admin-login" class="auth-form hidden">
+          <label for="input-admin-password" class="field-label">Senha do Administrador</label>
+          <input
+            id="input-admin-password"
+            type="password"
+            class="text-input"
+            placeholder="Digite a senha"
+            autocomplete="current-password"
+            required
+          />
+          <p id="admin-login-error" class="error-msg hidden"></p>
+          <button type="submit" class="btn-primary btn-admin">Entrar como Admin</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: USER BANK PAGE -->
+    <section id="screen-user" class="screen hidden">
+      <header class="top-bar">
+        <div class="top-bar-brand">
+          <span class="mini-logo">JC</span>
+          <div>
+            <div class="top-bank-name">Banco JC Master</div>
+            <div id="user-greeting" class="top-user-name">Olá</div>
+          </div>
+        </div>
+        <button type="button" id="btn-user-logout" class="btn-ghost">Sair</button>
+      </header>
+
+      <main class="main-content">
+        <!-- Balance Card -->
+        <div class="balance-card">
+          <div class="balance-label">Saldo disponível</div>
+          <div id="user-balance" class="balance-value">R$ 15.000,00</div>
+          <div class="live-indicator">
+            <span class="live-dot"></span> Atualização em tempo real
+          </div>
+        </div>
+
+        <!-- Transfer Card -->
+        <div class="card transfer-card">
+          <h2 class="section-title">Realizar Transferência</h2>
+          <p class="transfer-dest">Destino: <strong>Banco JC Master (Admin)</strong></p>
+
+          <form id="form-transfer" class="transfer-form">
+            <label for="input-transfer-amount" class="field-label">Valor da transferência</label>
+            <div class="currency-input-wrap">
+              <span class="currency-prefix">R$</span>
+              <input
+                id="input-transfer-amount"
+                type="text"
+                inputmode="decimal"
+                class="text-input currency-input"
+                placeholder="0,00"
+                autocomplete="off"
+                required
+              />
+            </div>
+
+            <div class="quick-amounts">
+              <button type="button" class="chip" data-add="100">+100</button>
+              <button type="button" class="chip" data-add="500">+500</button>
+              <button type="button" class="chip" data-add="1000">+1.000</button>
+              <button type="button" class="chip chip-clear" data-clear="true">Limpar</button>
+            </div>
+
+            <p id="transfer-error" class="error-msg hidden"></p>
+            <button type="submit" id="btn-transfer-submit" class="btn-primary">
+              Transferir agora
+            </button>
+          </form>
+        </div>
+      </main>
+    </section>
+
+    <!-- SCREEN 3: ADMIN PANEL -->
+    <section id="screen-admin" class="screen hidden">
+      <header class="top-bar">
+        <div class="top-bar-brand">
+          <span class="mini-logo mini-logo-admin">JC</span>
+          <div>
+            <div class="top-bank-name">Banco JC Master</div>
+            <div class="top-user-name">Painel Administrador</div>
+          </div>
+        </div>
+        <button type="button" id="btn-admin-logout" class="btn-ghost">Sair</button>
+      </header>
+
+      <main class="main-content">
+        <!-- Admin Balance Card -->
+        <div class="balance-card balance-card-admin">
+          <div class="balance-label">Total recebido (Conta Admin)</div>
+          <div id="admin-balance" class="balance-value">R$ 0,00</div>
+          <div class="live-indicator">
+            <span class="live-dot"></span> Atualização automática ativa
+          </div>
+        </div>
+
+        <!-- Admin Navigation Tabs -->
+        <div class="segmented-tabs admin-tabs" role="tablist">
+          <button type="button" id="admin-tab-transfers" class="seg-tab active" role="tab" aria-selected="true">
+            Transferências
+          </button>
+          <button type="button" id="admin-tab-users" class="seg-tab" role="tab" aria-selected="false">
+            Participantes (<span id="participants-count">0</span>)
+          </button>
+        </div>
+
+        <!-- Admin Transfers List -->
+        <div id="admin-panel-transfers" class="card list-card">
+          <h2 class="section-title">Pagamentos recebidos</h2>
+          <div id="transfers-list" class="items-list">
+            <p class="empty-state">Nenhuma transferência realizada ainda.</p>
+          </div>
+        </div>
+
+        <!-- Admin Participants List -->
+        <div id="admin-panel-users" class="card list-card hidden">
+          <h2 class="section-title">Saldo dos Participantes</h2>
+          <div id="participants-list" class="items-list">
+            <p class="empty-state">Nenhum participante entrou ainda.</p>
+          </div>
+        </div>
+      </main>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
