@@ -4,10 +4,14 @@ const state = {
   userKey: null,
   userName: null,
   lastUserBalance: null,
+  lastAdminBalance: null,
   adminToken: null,
   lastTransferId: null,
   pollTimer: null,
 };
+
+// Track active number-rolling animations per element
+const balanceAnimFrames = new WeakMap();
 
 // Format currency in BRL (R$ 15.000,00)
 function formatBRL(value) {
@@ -15,6 +19,103 @@ function formatBRL(value) {
     style: 'currency',
     currency: 'BRL',
   });
+}
+
+// Smoothly animate balance moving unit-by-unit until target value
+function animateBalance(el, fromValue, toValue) {
+  const prevFrame = balanceAnimFrames.get(el);
+  if (prevFrame) {
+    cancelAnimationFrame(prevFrame);
+  }
+
+  const startVal = Number(fromValue);
+  const endVal = Number(toValue);
+
+  if (!Number.isFinite(startVal) || startVal === endVal) {
+    el.textContent = formatBRL(endVal);
+    return;
+  }
+
+  const diff = endVal - startVal;
+  const absDiff = Math.abs(diff);
+
+  // Duration scales nicely: small changes tick visibly 1 by 1, larger jumps roll smoothly
+  const duration = Math.min(1400, Math.max(450, absDiff * 12));
+  const startTime = performance.now();
+
+  el.classList.add('rolling');
+
+  function step(now) {
+    const elapsed = now - startTime;
+    const progress = Math.min(1, elapsed / duration);
+    // Ease-out cubic so it slows down dramatically on the final units (1 by 1!)
+    const eased = 1 - Math.pow(1 - progress, 3);
+
+    // Step in whole units (1 by 1) when integers, or cents when decimals exist
+    const hasCents = !Number.isInteger(endVal) || !Number.isInteger(startVal);
+    let current;
+    if (hasCents) {
+      current = Math.round((startVal + diff * eased) * 100) / 100;
+    } else {
+      current = Math.round(startVal + diff * eased);
+    }
+
+    el.textContent = formatBRL(current);
+
+    if (progress < 1) {
+      const id = requestAnimationFrame(step);
+      balanceAnimFrames.set(el, id);
+    } else {
+      el.textContent = formatBRL(endVal);
+      el.classList.remove('rolling');
+      balanceAnimFrames.delete(el);
+    }
+  }
+
+  const id = requestAnimationFrame(step);
+  balanceAnimFrames.set(el, id);
+}
+
+// Fullscreen green checkmark -> morphs into floating popup -> fades out
+let overlayTimers = [];
+function playTransferSuccessAnimation(amount) {
+  const overlay = document.getElementById('transfer-overlay');
+  const amountEl = document.getElementById('transfer-overlay-amount');
+
+  overlayTimers.forEach(clearTimeout);
+  overlayTimers = [];
+
+  amountEl.textContent = formatBRL(amount);
+
+  // Reset classes & restart SVG stroke animation
+  overlay.className = 'transfer-overlay';
+  void overlay.offsetWidth;
+
+  // Phase 1: Fullscreen green checkmark
+  overlay.classList.add('phase-fullscreen');
+
+  // Phase 2: Morph into top popup
+  overlayTimers.push(
+    setTimeout(() => {
+      overlay.classList.remove('phase-fullscreen');
+      overlay.classList.add('phase-popup');
+    }, 1050)
+  );
+
+  // Phase 3: Fade & slide out
+  overlayTimers.push(
+    setTimeout(() => {
+      overlay.classList.remove('phase-popup');
+      overlay.classList.add('phase-exit');
+    }, 2800)
+  );
+
+  // Hide completely
+  overlayTimers.push(
+    setTimeout(() => {
+      overlay.className = 'transfer-overlay hidden';
+    }, 3300)
+  );
 }
 
 // Parse Brazilian or standard decimal string into number
@@ -26,11 +127,9 @@ function parseAmount(raw) {
 
   if (!cleaned) return NaN;
 
-  // If has both dot and comma (e.g. 1.500,50), remove dots and replace comma with dot
   if (cleaned.includes('.') && cleaned.includes(',')) {
     return Number(cleaned.replace(/\./g, '').replace(',', '.'));
   }
-  // If only comma (e.g. 500,50), replace comma with dot
   if (cleaned.includes(',')) {
     return Number(cleaned.replace(',', '.'));
   }
@@ -60,15 +159,9 @@ function showToast(message, type = 'success') {
   }, 3200);
 }
 
-function pulseElement(el) {
-  el.classList.remove('pulse');
-  void el.offsetWidth;
-  el.classList.add('pulse');
-  setTimeout(() => el.classList.remove('pulse'), 250);
-}
-
 function showScreen(screenName) {
   state.mode = screenName;
+  document.body.classList.toggle('mode-login', screenName === 'login');
   document.getElementById('screen-login').classList.toggle('hidden', screenName !== 'login');
   document.getElementById('screen-user').classList.toggle('hidden', screenName !== 'user');
   document.getElementById('screen-admin').classList.toggle('hidden', screenName !== 'admin');
@@ -122,17 +215,19 @@ async function refreshUser({ fromPoll = false } = {}) {
     state.userName = user.name;
     document.getElementById('user-greeting').textContent = `Olá, ${user.name}`;
     const balanceEl = document.getElementById('user-balance');
-    const newText = formatBRL(user.balance);
 
     if (fromPoll && state.lastUserBalance !== null && user.balance > state.lastUserBalance) {
       const diff = user.balance - state.lastUserBalance;
       showToast(`Você recebeu ${formatBRL(diff)} do Admin!`, 'success');
     }
 
+    const prevBal = state.lastUserBalance;
     state.lastUserBalance = user.balance;
-    if (balanceEl.textContent !== newText) {
-      balanceEl.textContent = newText;
-      pulseElement(balanceEl);
+
+    if (prevBal === null) {
+      balanceEl.textContent = formatBRL(user.balance);
+    } else if (prevBal !== user.balance) {
+      animateBalance(balanceEl, prevBal, user.balance);
     }
   } catch (err) {
     console.error(err);
@@ -146,10 +241,13 @@ async function refreshAdmin({ fromPoll = false } = {}) {
     const data = await apiFetch('/api/admin/state');
 
     const adminBalEl = document.getElementById('admin-balance');
-    const newBalText = formatBRL(data.adminBalance);
-    if (adminBalEl.textContent !== newBalText) {
-      adminBalEl.textContent = newBalText;
-      pulseElement(adminBalEl);
+    const prevAdminBal = state.lastAdminBalance;
+    state.lastAdminBalance = data.adminBalance;
+
+    if (prevAdminBal === null) {
+      adminBalEl.textContent = formatBRL(data.adminBalance);
+    } else if (prevAdminBal !== data.adminBalance) {
+      animateBalance(adminBalEl, prevAdminBal, data.adminBalance);
     }
 
     const newestTransfer = data.transfers && data.transfers[0];
@@ -217,7 +315,6 @@ function renderParticipants(users) {
     return;
   }
 
-  // Preserve any typed values in inputs so real-time updates don't wipe what admin is typing
   const draftValues = {};
   container.querySelectorAll('.add-balance-input').forEach((input) => {
     if (input.value) {
@@ -260,7 +357,7 @@ function renderParticipants(users) {
     const btn = document.createElement('button');
     btn.type = 'submit';
     btn.className = 'btn-add-small';
-    btn.textContent = '+ Saldo';
+    btn.innerHTML = '<span>+ Saldo</span>';
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -298,6 +395,7 @@ function logout() {
   state.userKey = null;
   state.userName = null;
   state.lastUserBalance = null;
+  state.lastAdminBalance = null;
   state.adminToken = null;
   state.lastTransferId = null;
   sessionStorage.removeItem('jc_user_key');
@@ -338,15 +436,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     e.preventDefault();
     const input = document.getElementById('input-user-name');
     const errorEl = document.getElementById('user-login-error');
+    const btn = formUser.querySelector('button[type="submit"]');
     errorEl.classList.add('hidden');
+    btn.disabled = true;
+    btn.classList.add('is-filled');
 
     try {
-      const { user } = await apiFetch('/api/login', {
-        method: 'POST',
-        body: JSON.stringify({ name: input.value }),
-      });
+      const [{ user }] = await Promise.all([
+        apiFetch('/api/login', {
+          method: 'POST',
+          body: JSON.stringify({ name: input.value }),
+        }),
+        new Promise((r) => setTimeout(r, 480)),
+      ]);
       state.userKey = user.key;
       state.userName = user.name;
+      state.lastUserBalance = null;
       sessionStorage.setItem('jc_user_key', user.key);
       input.value = '';
       showScreen('user');
@@ -354,6 +459,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (err) {
       errorEl.textContent = err.message;
       errorEl.classList.remove('hidden');
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('is-filled');
     }
   });
 
@@ -362,14 +470,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     e.preventDefault();
     const input = document.getElementById('input-admin-password');
     const errorEl = document.getElementById('admin-login-error');
+    const btn = formAdmin.querySelector('button[type="submit"]');
     errorEl.classList.add('hidden');
+    btn.disabled = true;
+    btn.classList.add('is-filled');
 
     try {
-      const { token } = await apiFetch('/api/admin/login', {
-        method: 'POST',
-        body: JSON.stringify({ password: input.value }),
-      });
+      const [{ token }] = await Promise.all([
+        apiFetch('/api/admin/login', {
+          method: 'POST',
+          body: JSON.stringify({ password: input.value }),
+        }),
+        new Promise((r) => setTimeout(r, 480)),
+      ]);
       state.adminToken = token;
+      state.lastAdminBalance = null;
       sessionStorage.setItem('jc_admin_token', token);
       input.value = '';
       showScreen('admin');
@@ -377,12 +492,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (err) {
       errorEl.textContent = err.message;
       errorEl.classList.remove('hidden');
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('is-filled');
     }
   });
 
-  // Quick amount chips
+  // Quick amount chips with fill flash
   document.querySelectorAll('.chip').forEach((chip) => {
     chip.addEventListener('click', () => {
+      chip.classList.add('chip-flash');
+      setTimeout(() => chip.classList.remove('chip-flash'), 260);
+
       const input = document.getElementById('input-transfer-amount');
       if (chip.dataset.clear) {
         input.value = '';
@@ -411,19 +532,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     btn.disabled = true;
+    btn.classList.add('is-filled');
     try {
       await apiFetch('/api/transfer', {
         method: 'POST',
         body: JSON.stringify({ fromKey: state.userKey, amount }),
       });
       input.value = '';
-      showToast(`Transferência de ${formatBRL(amount)} realizada!`, 'success');
+      playTransferSuccessAnimation(amount);
       await refreshUser();
     } catch (err) {
       errorEl.textContent = err.message;
       errorEl.classList.remove('hidden');
     } finally {
       btn.disabled = false;
+      setTimeout(() => btn.classList.remove('is-filled'), 350);
     }
   });
 
