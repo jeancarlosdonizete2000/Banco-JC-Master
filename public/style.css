@@ -34,11 +34,12 @@ body {
 
 /* Blue Premium Login Background */
 body.mode-login {
-  background: linear-gradient(160deg, #2e80ea 0%, #1566d1 50%, #104fa2 100%);
+  background: linear-gradient(160deg, #104fa2 0%, #1566d1 45%, #2e80ea 72%, #0FFCBE 100%);
   background-attachment: fixed;
 }
 
 .app-shell {
+  position: relative;
   width: 100%;
   max-width: 460px;
   min-height: 100dvh;
@@ -46,6 +47,52 @@ body.mode-login {
   padding: 16px 16px 32px;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
+}
+
+/* Horizontal Page Slide Transition (Login -> Account) */
+.screen-exit-left {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  min-height: calc(100dvh - 48px);
+  z-index: 1;
+  pointer-events: none;
+  animation: screenSlideOutLeft 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.screen-enter-right {
+  position: relative;
+  z-index: 2;
+  background: var(--bg);
+  margin: -16px -16px -32px;
+  padding: 16px 16px 32px;
+  min-height: 100dvh;
+  box-shadow: -14px 0 36px rgba(10, 74, 130, 0.28);
+  animation: screenSlideInRight 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform;
+}
+
+@keyframes screenSlideOutLeft {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-40%);
+    opacity: 0.25;
+  }
+}
+
+@keyframes screenSlideInRight {
+  0% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(0);
+  }
 }
 
 .hidden {
@@ -277,6 +324,113 @@ body.mode-login {
   justify-content: center;
   gap: 24px;
   padding: 16px 0;
+}
+
+/* Login Intro Choreography: big logo -> name -> subtle wiggle -> shrink & rise -> form rises */
+#screen-login.login-intro .brand-header {
+  animation: loginHeaderRise 0.6s cubic-bezier(0.22, 1, 0.36, 1) 1.55s both;
+  will-change: transform;
+}
+
+#screen-login.login-intro .brand-logo-premium {
+  transform-origin: center bottom;
+  animation: loginLogoIntro 2.15s cubic-bezier(0.22, 1, 0.36, 1) 0s both;
+  will-change: transform, opacity;
+}
+
+#screen-login.login-intro .brand-header h1 {
+  animation: loginTitleFadeIn 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
+}
+
+#screen-login.login-intro .brand-subtitle {
+  animation: loginTitleFadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.62s both;
+}
+
+#screen-login.login-intro .login-card {
+  animation: loginCardRise 0.6s cubic-bezier(0.22, 1, 0.36, 1) 1.95s both;
+  will-change: transform, opacity;
+}
+
+@keyframes loginHeaderRise {
+  0% {
+    transform: translateY(135px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes loginLogoIntro {
+  0% {
+    opacity: 0;
+    transform: scale(1.25) rotate(0deg);
+  }
+  19% {
+    opacity: 1;
+    transform: scale(1.55) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.55) rotate(0deg);
+  }
+  54% {
+    opacity: 1;
+    transform: scale(1.55) rotate(-5.5deg);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(1.55) rotate(5deg);
+  }
+  62% {
+    opacity: 1;
+    transform: scale(1.55) rotate(-3deg);
+  }
+  66% {
+    opacity: 1;
+    transform: scale(1.55) rotate(1.8deg);
+  }
+  72% {
+    opacity: 1;
+    transform: scale(1.55) rotate(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes loginTitleFadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes loginCardRise {
+  0% {
+    opacity: 0;
+    transform: translateY(52px);
+    pointer-events: none;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #screen-login.login-intro .brand-header,
+  #screen-login.login-intro .brand-logo-premium,
+  #screen-login.login-intro .brand-header h1,
+  #screen-login.login-intro .brand-subtitle,
+  #screen-login.login-intro .login-card {
+    animation: none;
+  }
 }
 
 .brand-header {
@@ -591,7 +745,7 @@ body.mode-login {
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.35s ease, border-color 0.35s ease, color 0.35s ease;
 }
 
 .btn-ghost:active {
@@ -607,10 +761,45 @@ body.mode-login {
 
 /* Top Bar */
 .top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin: -16px -16px 16px;
+  padding: 14px 16px;
+  background: var(--bg);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  overflow: hidden;
+  transition: box-shadow 0.4s ease, border-radius 0.4s ease;
+}
+
+.top-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, #0a4a82 0%, #106EBE 100%);
+  opacity: 0;
+  transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.top-bar > * {
+  position: relative;
+  z-index: 1;
+}
+
+.top-bar.is-scrolled {
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+  box-shadow: 0 10px 24px -6px rgba(10, 74, 130, 0.42);
+}
+
+.top-bar.is-scrolled::before {
+  opacity: 1;
 }
 
 .top-bar-brand {
@@ -638,12 +827,32 @@ body.mode-login {
   font-weight: 800;
   color: var(--blue-deep);
   line-height: 1.2;
+  transition: color 0.35s ease;
 }
 
 .top-user-name {
   font-size: 13px;
   color: var(--text-muted);
   font-weight: 600;
+  transition: color 0.35s ease;
+}
+
+.top-bar.is-scrolled .top-bank-name {
+  color: #ffffff;
+}
+
+.top-bar.is-scrolled .top-user-name {
+  color: rgba(219, 234, 254, 0.9);
+}
+
+.top-bar.is-scrolled .btn-ghost {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+}
+
+.top-bar.is-scrolled .btn-ghost:active {
+  background: rgba(255, 255, 255, 0.26);
 }
 
 /* Main Content */
@@ -666,6 +875,51 @@ body.mode-login {
   background: linear-gradient(135deg, #071a4a 0%, #1e293b 58%, #b45309 140%);
 }
 
+.balance-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-eye {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background 0.2s ease, transform 0.14s ease;
+}
+
+.btn-eye:active {
+  background: rgba(255, 255, 255, 0.26);
+  transform: scale(0.92);
+}
+
+.btn-eye svg {
+  width: 20px;
+  height: 20px;
+}
+
+.btn-eye .icon-eye-off {
+  display: none;
+}
+
+.btn-eye.is-hidden .icon-eye {
+  display: none;
+}
+
+.btn-eye.is-hidden .icon-eye-off {
+  display: block;
+}
+
 .balance-label {
   font-size: 12px;
   font-weight: 700;
@@ -681,6 +935,10 @@ body.mode-login {
   margin: 8px 0 14px;
   font-variant-numeric: tabular-nums;
   transition: transform 0.2s ease;
+}
+
+.balance-value.is-masked {
+  letter-spacing: 2px;
 }
 
 .balance-value.rolling {
@@ -770,6 +1028,10 @@ body.mode-login {
   color: var(--emerald-dark);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.transfer-item-amount.outgoing {
+  color: var(--danger);
 }
 
 /* Participant Row */

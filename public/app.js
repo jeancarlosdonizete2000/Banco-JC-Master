@@ -5,6 +5,8 @@ const state = {
   userName: null,
   lastUserBalance: null,
   lastAdminBalance: null,
+  hideUserBalance: false,
+  hideAdminBalance: false,
   adminToken: null,
   lastTransferId: null,
   pollTimer: null,
@@ -159,12 +161,67 @@ function showToast(message, type = 'success') {
   }, 3200);
 }
 
-function showScreen(screenName) {
+function updateHeaderOnScroll() {
+  const scrolled = window.scrollY > 8;
+  document.querySelectorAll('.top-bar').forEach((bar) => {
+    bar.classList.toggle('is-scrolled', scrolled);
+  });
+}
+
+let screenTransitionTimer = null;
+
+function showScreen(screenName, { animateFrom = null } = {}) {
+  clearTimeout(screenTransitionTimer);
+
+  const screens = {
+    login: document.getElementById('screen-login'),
+    user: document.getElementById('screen-user'),
+    admin: document.getElementById('screen-admin'),
+  };
+
+  Object.values(screens).forEach((el) => {
+    el.classList.remove('screen-exit-left', 'screen-enter-right');
+  });
+
+  const reduceMotion =
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (animateFrom && animateFrom !== screenName && screens[animateFrom] && !reduceMotion) {
+    const fromEl = screens[animateFrom];
+    const toEl = screens[screenName];
+
+    state.mode = screenName;
+    fromEl.classList.remove('hidden', 'login-intro');
+    toEl.classList.remove('hidden');
+
+    Object.entries(screens).forEach(([name, el]) => {
+      if (name !== animateFrom && name !== screenName) {
+        el.classList.add('hidden');
+      }
+    });
+
+    fromEl.classList.add('screen-exit-left');
+    toEl.classList.add('screen-enter-right');
+    window.scrollTo(0, 0);
+    updateHeaderOnScroll();
+
+    screenTransitionTimer = setTimeout(() => {
+      fromEl.classList.add('hidden');
+      fromEl.classList.remove('screen-exit-left');
+      toEl.classList.remove('screen-enter-right');
+      document.body.classList.toggle('mode-login', screenName === 'login');
+      updateHeaderOnScroll();
+    }, 480);
+    return;
+  }
+
   state.mode = screenName;
   document.body.classList.toggle('mode-login', screenName === 'login');
-  document.getElementById('screen-login').classList.toggle('hidden', screenName !== 'login');
-  document.getElementById('screen-user').classList.toggle('hidden', screenName !== 'user');
-  document.getElementById('screen-admin').classList.toggle('hidden', screenName !== 'admin');
+  screens.login.classList.toggle('hidden', screenName !== 'login');
+  screens.user.classList.toggle('hidden', screenName !== 'user');
+  screens.admin.classList.toggle('hidden', screenName !== 'admin');
+  window.scrollTo(0, 0);
+  updateHeaderOnScroll();
 }
 
 // --- API Helpers ---
@@ -207,11 +264,36 @@ function startRealtimePolling() {
   });
 }
 
+const MASKED_BALANCE = 'R$ ••••••';
+
+function applyBalanceVisibility(el, btn, isHidden, value) {
+  if (!el || !btn) return;
+  const prevFrame = balanceAnimFrames.get(el);
+  if (isHidden && prevFrame) {
+    cancelAnimationFrame(prevFrame);
+    balanceAnimFrames.delete(el);
+    el.classList.remove('rolling');
+  }
+
+  btn.classList.toggle('is-hidden', isHidden);
+  btn.setAttribute('aria-pressed', String(isHidden));
+  const label = isHidden ? 'Mostrar saldo' : 'Ocultar saldo';
+  btn.setAttribute('aria-label', label);
+  btn.setAttribute('title', label);
+  el.classList.toggle('is-masked', isHidden);
+
+  if (isHidden) {
+    el.textContent = MASKED_BALANCE;
+  } else if (value !== null && value !== undefined) {
+    el.textContent = formatBRL(value);
+  }
+}
+
 // --- User View ---
 async function refreshUser({ fromPoll = false } = {}) {
   if (!state.userKey) return;
   try {
-    const { user } = await apiFetch(`/api/user/${encodeURIComponent(state.userKey)}`);
+    const { user, transfers } = await apiFetch(`/api/user/${encodeURIComponent(state.userKey)}`);
     state.userName = user.name;
     document.getElementById('user-greeting').textContent = `Olá, ${user.name}`;
     const balanceEl = document.getElementById('user-balance');
@@ -224,13 +306,53 @@ async function refreshUser({ fromPoll = false } = {}) {
     const prevBal = state.lastUserBalance;
     state.lastUserBalance = user.balance;
 
-    if (prevBal === null) {
+    if (state.hideUserBalance) {
+      balanceEl.textContent = MASKED_BALANCE;
+      balanceEl.classList.add('is-masked');
+    } else if (prevBal === null) {
       balanceEl.textContent = formatBRL(user.balance);
     } else if (prevBal !== user.balance) {
       animateBalance(balanceEl, prevBal, user.balance);
     }
+
+    renderUserTransfers(transfers || []);
   } catch (err) {
     console.error(err);
+  }
+}
+
+function renderUserTransfers(transfers) {
+  const container = document.getElementById('user-transfers-list');
+  if (!container) return;
+  if (!transfers || transfers.length === 0) {
+    container.innerHTML = '<p class="empty-state">Nenhuma transferência realizada ainda.</p>';
+    return;
+  }
+
+  container.innerHTML = '';
+  for (const t of transfers) {
+    const row = document.createElement('div');
+    row.className = 'transfer-item';
+
+    const left = document.createElement('div');
+    const nameEl = document.createElement('div');
+    nameEl.className = 'transfer-item-name';
+    nameEl.textContent = 'Banco JC Master (Admin)';
+
+    const timeEl = document.createElement('div');
+    timeEl.className = 'transfer-item-time';
+    timeEl.textContent = `Enviada às ${formatTime(t.createdAt)}`;
+
+    left.appendChild(nameEl);
+    left.appendChild(timeEl);
+
+    const amountEl = document.createElement('div');
+    amountEl.className = 'transfer-item-amount outgoing';
+    amountEl.textContent = `- ${formatBRL(t.amount)}`;
+
+    row.appendChild(left);
+    row.appendChild(amountEl);
+    container.appendChild(row);
   }
 }
 
@@ -244,7 +366,10 @@ async function refreshAdmin({ fromPoll = false } = {}) {
     const prevAdminBal = state.lastAdminBalance;
     state.lastAdminBalance = data.adminBalance;
 
-    if (prevAdminBal === null) {
+    if (state.hideAdminBalance) {
+      adminBalEl.textContent = MASKED_BALANCE;
+      adminBalEl.classList.add('is-masked');
+    } else if (prevAdminBal === null) {
       adminBalEl.textContent = formatBRL(data.adminBalance);
     } else if (prevAdminBal !== data.adminBalance) {
       animateBalance(adminBalEl, prevAdminBal, data.adminBalance);
@@ -425,10 +550,25 @@ function logout() {
   state.userName = null;
   state.lastUserBalance = null;
   state.lastAdminBalance = null;
+  state.hideUserBalance = false;
+  state.hideAdminBalance = false;
   state.adminToken = null;
   state.lastTransferId = null;
+  applyBalanceVisibility(
+    document.getElementById('user-balance'),
+    document.getElementById('btn-toggle-user-balance'),
+    false,
+    null
+  );
+  applyBalanceVisibility(
+    document.getElementById('admin-balance'),
+    document.getElementById('btn-toggle-admin-balance'),
+    false,
+    null
+  );
   sessionStorage.removeItem('jc_user_key');
   sessionStorage.removeItem('jc_admin_token');
+  document.getElementById('screen-login').classList.remove('login-intro');
   showScreen('login');
 }
 
@@ -483,7 +623,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       state.lastUserBalance = null;
       sessionStorage.setItem('jc_user_key', user.key);
       input.value = '';
-      showScreen('user');
+      showScreen('user', { animateFrom: 'login' });
       await refreshUser();
     } catch (err) {
       errorEl.textContent = err.message;
@@ -516,7 +656,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       state.lastAdminBalance = null;
       sessionStorage.setItem('jc_admin_token', token);
       input.value = '';
-      showScreen('admin');
+      showScreen('admin', { animateFrom: 'login' });
       await refreshAdmin();
     } catch (err) {
       errorEl.textContent = err.message;
@@ -648,9 +788,37 @@ document.addEventListener('DOMContentLoaded', async () => {
     panelTransfers.classList.add('hidden');
   });
 
+  // Balance visibility toggle (eye icon)
+  const btnToggleUserBal = document.getElementById('btn-toggle-user-balance');
+  const btnToggleAdminBal = document.getElementById('btn-toggle-admin-balance');
+
+  btnToggleUserBal.addEventListener('click', () => {
+    state.hideUserBalance = !state.hideUserBalance;
+    applyBalanceVisibility(
+      document.getElementById('user-balance'),
+      btnToggleUserBal,
+      state.hideUserBalance,
+      state.lastUserBalance
+    );
+  });
+
+  btnToggleAdminBal.addEventListener('click', () => {
+    state.hideAdminBalance = !state.hideAdminBalance;
+    applyBalanceVisibility(
+      document.getElementById('admin-balance'),
+      btnToggleAdminBal,
+      state.hideAdminBalance,
+      state.lastAdminBalance
+    );
+  });
+
   // Logout buttons
   document.getElementById('btn-user-logout').addEventListener('click', logout);
   document.getElementById('btn-admin-logout').addEventListener('click', logout);
+
+  // Sticky header scroll color transition
+  window.addEventListener('scroll', updateHeaderOnScroll, { passive: true });
+  updateHeaderOnScroll();
 
   // Start real-time auto-update polling
   startRealtimePolling();
