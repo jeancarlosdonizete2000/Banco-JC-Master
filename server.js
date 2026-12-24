@@ -74,7 +74,7 @@ function getLocalIp() {
 
 server.listen(PORT, '0.0.0.0', () => {
   const localIp = getLocalIp();
-  console.log(`\n🏦 Banco JC Master rodando!`);
+  console.log(`\n🏦 Banco JG Master rodando!`);
   console.log(`   Local:   http://localhost:${PORT}`);
   console.log(`   Celular: http://${localIp}:${PORT}`);
   console.log(`   Senha Admin: ${ADMIN_PASSWORD}\n`);
